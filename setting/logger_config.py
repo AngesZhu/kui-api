@@ -4,33 +4,75 @@
 # @Author  : AngesZhu
 # @File    : logger_config.py
 # @Desc    : 日志初始化配置
-import os, time
+import os
+import sys
+from pathlib import Path
 from loguru import logger
+
 """
-loguru好看的日志模块
-更多用法以及api详见文档：https://loguru.readthedocs.io/en/stable/index.html
+loguru 日志模块配置
+文档：https://loguru.readthedocs.io/en/stable/index.html
 """
 
-basedir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+# 日志目录
+log_dir = Path(__file__).resolve().parent.parent / "logs"
+log_dir.mkdir(exist_ok=True)
 
-log_path = os.path.join(basedir, 'logs')
+# 日志格式
+FORMAT_STR = (
+    "<green>{time:YYYY-MM-DD HH:mm:ss}</green> | "
+    "<cyan>{thread.name}:{thread.id}</cyan> | "
+    "<cyan>{function}:{module}:{line}</cyan> | "
+    "<level>{level}</level> | "
+    "<level>{message}</level>"
+)
 
-if not os.path.exists(log_path):
- os.mkdir(log_path)
+# 移除默认处理器
+logger.remove()
 
-api_log_path = os.path.join(log_path, '{}-{}.log'.format('api', time.strftime("%Y-%m-%d")))
+# 添加控制台输出
+logger.add(
+    sys.stdout,
+    format=FORMAT_STR,
+    level="INFO",
+    colorize=True,
+    enqueue=True
+)
 
-format_str = '{time:YYYY-MM-DD HH:mm:ss} | {thread.name}:{thread.id} | {function}:{module}:{line} - {level} - {message}'
+# 添加 INFO 级别日志文件
+logger.add(
+    log_dir / "{time:YYYY-MM-DD}_info.log",
+    format=FORMAT_STR,
+    level="INFO",
+    rotation="00:00",
+    retention="15 days",
+    compression="zip",
+    encoding="utf-8",
+    enqueue=True
+)
 
-log_path_info = os.path.join(log_path, f'{time.strftime("%Y-%m-%d")}_info.log')
-log_path_warning = os.path.join(log_path, f'{time.strftime("%Y-%m-%d")}_warning.log')
-log_path_error = os.path.join(log_path, f'{time.strftime("%Y-%m-%d")}_error.log')
+# 添加 WARNING 级别日志文件
+logger.add(
+    log_dir / "{time:YYYY-MM-DD}_warning.log",
+    format=FORMAT_STR,
+    level="WARNING",
+    rotation="00:00",
+    retention="15 days",
+    compression="zip",
+    encoding="utf-8",
+    enqueue=True
+)
 
-# 日志简单配置 文件区分不同级别的日志
-logger.add(log_path_info, format=format_str, rotation="00:00", compression="zip", retention="15 days", encoding='utf-8', enqueue=True, level='INFO')
-logger.add(log_path_warning, format=format_str, rotation="00:00", compression="zip", retention="15 days", encoding='utf-8', enqueue=True, level='WARNING')
-logger.add(log_path_error, format=format_str, rotation="00:00", compression="zip", retention="15 days", encoding='utf-8', enqueue=True, level='ERROR')
-
-format_str = '{time:YYYY-MM-DD HH:mm:ss} | {thread.name}:{thread.id} | {function}:{module}:{line} - {level} - {message}'
+# 添加 ERROR 级别日志文件
+logger.add(
+    log_dir / "{time:YYYY-MM-DD}_error.log",
+    format=FORMAT_STR,
+    level="ERROR",
+    rotation="00:00",
+    retention="15 days",
+    compression="zip",
+    encoding="utf-8",
+    enqueue=True
+)
 
 __all__ = ["logger"]

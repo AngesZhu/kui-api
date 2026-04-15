@@ -3,68 +3,80 @@
 # @Time    : 2021/12/29
 # @Author  : AngesZhu
 # @File    : redis_utils.py
-# @Desc    : redis操作封装
-from redis import Redis, AuthenticationError
+# @Desc    : Redis 客户端封装
+from typing import Optional
+from redis import Redis, AuthenticationError, ConnectionPool
 import sys
+
 from setting import settings
-from setting.config import RedisModel
 from setting.logger_config import logger
 
 
-class RedisCli:
-
-    def __init__(self, *, host: str, port: int, password: str, db: int, socket_timeout: int = 5):
-        self._redis_client = None
-        self.host = host
-        self.port = port
-        self.password = password
-        self.db = db
-        self.socket_timeout = socket_timeout
-
+class RedisClient:
+    """Redis 客户端封装类"""
+    
+    _instance: Optional[Redis] = None
+    _pool: Optional[ConnectionPool] = None
+    
+    def __init__(self):
+        self._redis_client: Optional[Redis] = None
+    
     def init_redis_connect(self) -> None:
-        """
-        初始化连接
-        :return:
-        """
+        """初始化 Redis 连接"""
         try:
-            logger.info("初始化redis连接")
-            self._redis_client = Redis(
-                host=self.host,
-                port=self.port,
-                password=self.password,
-                db=self.db,
-                socket_timeout=self.socket_timeout,
-                decode_responses=True  # 解码
+            logger.info("Initializing Redis connection")
+            
+            redis_config = settings.DATABASE.REDIS
+            
+            # 创建连接池
+            self._pool = ConnectionPool(
+                host=redis_config.HOST,
+                port=redis_config.PORT,
+                password=redis_config.PASSWORD or None,
+                db=redis_config.DB,
+                socket_timeout=redis_config.TIMEOUT,
+                decode_responses=True,
+                max_connections=50
             )
+            
+            self._redis_client = Redis(connection_pool=self._pool)
+            
+            # 测试连接
             if not self._redis_client.ping():
-                logger.info("连接redis超时")
-                sys.exit()
-        except (AuthenticationError, Exception) as e:
-            logger.info(f"连接redis异常 {e}")
-            sys.exit()
-
+                logger.error("Redis connection timeout")
+                sys.exit(1)
+                
+            logger.info("Redis connection initialized successfully")
+            
+        except AuthenticationError as e:
+            logger.error(f"Redis authentication failed: {e}")
+            sys.exit(1)
+        except Exception as e:
+            logger.error(f"Redis connection failed: {e}")
+            sys.exit(1)
+    
+    @property
+    def client(self) -> Redis:
+        """获取 Redis 客户端实例"""
+        if self._redis_client is None:
+            raise RuntimeError("Redis client not initialized. Call init_redis_connect first.")
+        return self._redis_client
+    
     def __getattr__(self, name):
-        return getattr(self._redis_client, name)
-
-    def __getitem__(self, name):
-        return self._redis_client[name]
-
-    def __setitem__(self, name, value):
-        self._redis_client[name] = value
-
-    def __delitem__(self, name):
-        del self._redis_client[name]
-
-
-REDIS = RedisModel.copy(settings.DATABASE.REDIS)
+        """代理所有 Redis 客户端方法"""
+        return getattr(self.client, name)
+    
+    def __getitem__(self, key):
+        return self.client[key]
+    
+    def __setitem__(self, key, value):
+        self.client[key] = value
+    
+    def __delitem__(self, key):
+        del self.client[key]
 
 
-redis_client: Redis = RedisCli(
-    host=REDIS.HOST,
-    port=REDIS.PORT,
-    password=REDIS.PASSWORD,
-    db=REDIS.DB,
-    socket_timeout=REDIS.TIMEOUT
-)
+# 全局 Redis 客户端实例
+redis_client = RedisClient()
 
 __all__ = ["redis_client"]

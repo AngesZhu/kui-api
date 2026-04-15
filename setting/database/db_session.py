@@ -5,18 +5,17 @@
 # @File    : db_session.py
 # @Desc    : 数据库会话对象
 from typing import Generator
-from setting.database import SessionLocal
+from sqlalchemy.orm import Session
 
-__all__ = ["get_db"]
+from setting.database.mysql_database import get_db_session, init_db, DatabaseModel, SessionLocal
+
+__all__ = ["get_db", "init_db", "DatabaseModel", "SessionLocal"]
 
 
-def get_db() -> Generator:
+def get_db() -> Generator[Session, None, None]:
+    """获取 SQLAlchemy 会话对象（依赖注入用）
+    
+    Yields:
+        Session: 数据库会话对象
     """
-    获取sqlalchemy会话对象
-    :return:
-    """
-    try:
-        db = SessionLocal()
-        yield db
-    finally:
-        db.close()
+    yield from get_db_session()
