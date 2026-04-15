@@ -1,55 +1,72 @@
 import time
 import jwt
+from typing import Dict, Tuple, Any
+
 from setting.config import settings
 
 
 class JwtUtils:
-    """
-    模块使用PyJwt实现
-    更多功能与用法，详见PyJwt文档：https://pyjwt.readthedocs.io/en/stable/
+    """JWT 工具类
+    
+    使用 PyJwt 实现 JWT token 的生成和验证
+    文档：https://pyjwt.readthedocs.io/en/stable/
     """
 
     @staticmethod
-    def create_token(user_info: dict) -> str:
-        time_int = time.time()
-        data = {
-            "iat": int(time_int),
-            "exp": int(time_int)+settings.ACCESS_TOKEN_EXPIRE_MINUTES,
-            # "exp": int(time_int)-86400*15,
+    def create_token(user_info: Dict[str, Any]) -> str:
+        """生成 JWT token
+        
+        Args:
+            user_info: 用户信息字典，需包含 userId, userName, active, admin 字段
+            
+        Returns:
+            str: JWT token 字符串
+        """
+        current_time = int(time.time())
+        
+        payload = {
+            "iat": current_time,
+            "exp": current_time + settings.ACCESS.ACCESS_TOKEN_EXPIRE_MINUTES * 60,
             "userId": int(user_info["userId"]),
             "userName": user_info["userName"],
             "active": user_info["active"],
             "admin": user_info["admin"],
         }
-        # headers
+        
         headers = {
-            'alg': "HS256",  # 声明所使用的算法
-            "typ": "JWT"
+            "alg": settings.ACCESS.ALGORITHM,
+            "typ": "JWT",
         }
-        # 调用jwt库,生成json web token
-        jwt_token = jwt.encode(data,
-                               settings.SECRET_KEY,
-                               algorithm=settings.ALGORITHM,
-                               headers=headers)
-        return jwt_token
+        
+        token = jwt.encode(
+            payload,
+            settings.ACCESS.SECRET_KEY,
+            algorithm=settings.ACCESS.ALGORITHM,
+            headers=headers
+        )
+        
+        return token
 
     @staticmethod
-    def verify_token(token: str) -> tuple:
+    def verify_token(token: str) -> Tuple[bool, Dict[str, Any]]:
+        """验证 JWT token
+        
+        Args:
+            token: JWT token 字符串
+            
+        Returns:
+            Tuple[bool, Dict]: (是否有效，解析的数据或错误信息)
+        """
         try:
-            res_data = jwt.decode(token, settings.SECRET_KEY, algorithms=[settings.ALGORITHM])
-            return True, res_data
-        except:
-            return False, token
-
-
-if __name__ == '__main__':
-    token = JwtUtils.create_token({
-        "userId": 1,
-        "userName": "test",
-        "active": 1,
-        "admin": 0,
-    })
-    print(token)
-    data = JwtUtils.verify_token(token)
-    print(data)
-
+            payload = jwt.decode(
+                token,
+                settings.ACCESS.SECRET_KEY,
+                algorithms=[settings.ACCESS.ALGORITHM]
+            )
+            return True, payload
+        except jwt.ExpiredSignatureError:
+            return False, {"error": "Token has expired"}
+        except jwt.InvalidTokenError as e:
+            return False, {"error": f"Invalid token: {str(e)}"}
+        except Exception as e:
+            return False, {"error": f"Token verification failed: {str(e)}"}

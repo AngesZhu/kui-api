@@ -25,8 +25,9 @@ def scheduleAdd(job_info, request_task):
     }
 
     try:
-        cron_obj = eval(job_info.corn)
-    except:
+        import ast
+        cron_obj = ast.literal_eval(job_info.corn)
+    except (ValueError, SyntaxError):
         cron_obj = str(job_info.corn).split(':')
 
     _exe_data = {
